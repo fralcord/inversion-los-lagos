@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inversión pública · Región de Los Lagos</title>
+<script>
+  // Tema de Bootstrap según el modo claro/oscuro del sistema
+  (function () {
+    var mq = matchMedia("(prefers-color-scheme: dark)");
+    var poner = function () { document.documentElement.setAttribute("data-bs-theme", mq.matches ? "dark" : "light"); };
+    poner(); mq.addEventListener("change", poner);
+  })();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<style>
+  :root {
+    color-scheme: light;
+    --surface-0: #f5f6f8;
+    --surface-1: #ffffff;
+    --border: #e3e5e8;
+    --text-primary: #191919;
+    --text-secondary: #5f6368;
+    --grid: #ececec;
+    --series-1: #257de0;   /* FNDR */
+    --series-2: #f47230;   /* Sectorial */
+    --series-3: #00b894;   /* Sin información */
+    --accent: #1b64be;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-0: #111213;
+      --surface-1: #191919;
+      --border: #2e3033;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --grid: #2a2a2a;
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --series-3: #00a888;
+      --accent: #6aabf1;
+    }
+  }
+  body { background: var(--surface-0); color: var(--text-primary); font-size: .92rem; }
+  header { background: var(--surface-1); border-bottom: 1px solid var(--border); }
+  h1, h2, .modal-title { color: var(--text-primary); }
+  .card { color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; }
+  .muted { color: var(--text-secondary); }
+  .filters { position: sticky; top: 0; z-index: 10; background: var(--surface-0); }
+  .filters .form-select, .filters .form-control { font-size: .85rem; }
+  .filters label:not(.btn) { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); margin-bottom: 2px; }
+  .kpi-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); }
+  .kpi-value { font-size: 1.6rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: .78rem; color: var(--text-secondary); }
+  .chart-box { position: relative; height: 320px; }
+  .chart-box.tall { height: 420px; }
+  .card h2 { font-size: 1rem; font-weight: 600; margin: 0; }
+  .table { --bs-table-bg: transparent; color: var(--text-primary); font-size: .84rem; }
+  .table td.num, .table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .table thead th { color: var(--text-secondary); font-weight: 600; border-bottom-color: var(--border); white-space: nowrap; }
+  .table td { border-color: var(--border); }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--text-primary); }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .btn-link-sm { font-size: .78rem; padding: 0; text-decoration: none; color: var(--accent); background: none; border: 0; }
+  .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  .data-table { max-height: 320px; overflow: auto; }
+  #aviso { display: none; }
+  .modal-content { background: var(--surface-1); color: var(--text-primary); }
+  .spinner-border { width: 1rem; height: 1rem; border-width: .15em; }
+  footer { font-size: .78rem; }
+</style>
+</head>
+<body>
+
+<header class="py-3 mb-3">
+  <div class="container-xl d-flex flex-wrap justify-content-between align-items-end gap-2">
+    <div>
+      <h1 class="h4 mb-0">Inversión pública en la Región de Los Lagos</h1>
+      <div class="muted" id="subtitulo">Cargando datos…</div>
+    </div>
+    <div class="muted small text-end" id="actualizado"></div>
+  </div>
+</header>
+
+<main class="container-xl">
+
+  <div id="aviso" class="alert alert-warning"></div>
+
+  <!-- Filtros -->
+  <section class="filters py-2 mb-3" aria-label="Filtros">
+    <div class="row g-2 align-items-end">
+      <div class="col-6 col-md-2 col-xl-1"><label for="f-desde">Desde</label><select id="f-desde" class="form-select form-select-sm"></select></div>
+      <div class="col-6 col-md-2 col-xl-1"><label for="f-hasta">Hasta</label><select id="f-hasta" class="form-select form-select-sm"></select></div>
+      <div class="col-6 col-md-2 col-xl-auto"><label for="f-fin">Financiamiento</label>
+        <select id="f-fin" class="form-select form-select-sm"><option value="">Todos</option></select></div>
+      <div class="col-6 col-md-2 col-xl"><label for="f-prov">Provincia</label>
+        <select id="f-prov" class="form-select form-select-sm"><option value="">Todas</option></select></div>
+      <div class="col-6 col-md-2 col-xl"><label for="f-terr">Comuna / territorio</label>
+        <select id="f-terr" class="form-select form-select-sm"><option value="">Todos</option></select></div>
+      <div class="col-6 col-md-2 col-xl"><label for="f-sector">Sector</label>
+        <select id="f-sector" class="form-select form-select-sm"><option value="">Todos</option></select></div>
+      <div class="col-6 col-md-2 col-xl-auto"><label for="f-medida">Monto</label>
+        <select id="f-medida" class="form-select form-select-sm">
+          <option value="pagado">Pagado</option>
+          <option value="gaa">Ley (GAA)</option>
+          <option value="solicitado">Solicitado</option>
+        </select></div>
+      <div class="col-6 col-md-2 col-xl-auto"><label for="f-clase">Tipo de gasto</label>
+        <select id="f-clase" class="form-select form-select-sm">
+          <option value="">Todos</option>
+          <option value="INVERSION">Inversión (subt. 31)</option>
+          <option value="GASTO">Gasto (otros subt.)</option>
+        </select></div>
+      <div class="col-12 col-md-auto"><button id="f-limpiar" class="btn btn-sm btn-outline-secondary w-100">Limpiar</button></div>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+      <span class="kpi-label me-1" id="l-moneda">Corrección monetaria</span>
+      <div class="btn-group btn-group-sm" role="group" aria-labelledby="l-moneda">
+        <input type="radio" class="btn-check" name="moneda" id="m-nominal" value="" autocomplete="off">
+        <label class="btn btn-outline-primary" for="m-nominal">Sin corrección</label>
+        <input type="radio" class="btn-check" name="moneda" id="m-ref" value="_ref" autocomplete="off" checked>
+        <label class="btn btn-outline-primary" for="m-ref" id="m-ref-label">Con corrección ($ de referencia)</label>
+        <input type="radio" class="btn-check" name="moneda" id="m-uf" value="_uf" autocomplete="off">
+        <label class="btn btn-outline-primary" for="m-uf">En UF</label>
+      </div>
+      <span class="muted small" id="moneda-ayuda"></span>
+    </div>
+  </section>
+
+  <!-- KPIs -->
+  <section class="row g-3 mb-3" aria-label="Indicadores">
+    <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+      <div class="kpi-label" id="k1-label">Total</div><div class="kpi-value" id="k1">—</div><div class="kpi-sub" id="k1-sub"></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+      <div class="kpi-label">Promedio anual</div><div class="kpi-value" id="k2">—</div><div class="kpi-sub" id="k2-sub"></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+      <div class="kpi-label">Participación FNDR</div><div class="kpi-value" id="k3">—</div><div class="kpi-sub" id="k3-sub"></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+      <div class="kpi-label" id="k4-label">Variación</div><div class="kpi-value" id="k4">—</div><div class="kpi-sub" id="k4-sub"></div></div></div>
+  </section>
+
+  <!-- Gráficos -->
+  <section class="row g-3 mb-3">
+    <div class="col-12"><div class="card p-3">
+      <div class="d-flex justify-content-between align-items-baseline mb-2">
+        <h2 id="t-anio">Por año</h2>
+        <button class="btn-link-sm" data-tabla="anio">Ver tabla</button>
+      </div>
+      <div class="chart-box"><canvas id="c-anio" role="img" aria-label="Monto por año y financiamiento"></canvas></div>
+      <div class="data-table d-none mt-2" id="tabla-anio"></div>
+    </div></div>
+
+    <div class="col-lg-6"><div class="card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-baseline mb-2">
+        <h2 id="t-terr">Por provincia</h2>
+        <button class="btn-link-sm" data-tabla="terr">Ver tabla</button>
+      </div>
+      <div class="muted small mb-1">Clic en una barra para filtrar.</div>
+      <div class="chart-box tall"><canvas id="c-terr" role="img" aria-label="Monto por territorio"></canvas></div>
+      <div class="data-table d-none mt-2" id="tabla-terr"></div>
+    </div></div>
+
+    <div class="col-lg-6"><div class="card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-baseline mb-2">
+        <h2 id="t-sector">Por sector</h2>
+        <button class="btn-link-sm" data-tabla="sector">Ver tabla</button>
+      </div>
+      <div class="muted small mb-1">Clic en una barra para filtrar.</div>
+      <div class="chart-box tall"><canvas id="c-sector" role="img" aria-label="Monto por sector"></canvas></div>
+      <div class="data-table d-none mt-2" id="tabla-sector"></div>
+    </div></div>
+  </section>
+
+  <!-- Iniciativas -->
+  <section class="card p-3 mb-4" aria-label="Iniciativas">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
+      <div>
+        <h2>Iniciativas</h2>
+        <div class="muted small" id="tabla-info">Una fila por iniciativa y año. Clic en una fila para ver su historia.</div>
+      </div>
+      <div class="d-flex gap-2">
+        <input id="buscar" type="search" class="form-control form-control-sm" style="min-width:260px"
+               placeholder="Buscar por nombre o código BIP…" aria-label="Buscar iniciativa">
+        <button id="exportar" class="btn btn-sm btn-outline-primary text-nowrap">Exportar CSV</button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-2">
+        <thead><tr>
+          <th class="sortable" data-sort="anio">Año</th>
+          <th class="sortable" data-sort="codigo">Código</th>
+          <th class="sortable" data-sort="nombre">Nombre</th>
+          <th class="sortable" data-sort="territorio">Territorio</th>
+          <th class="sortable" data-sort="sector">Sector</th>
+          <th class="sortable" data-sort="financiamiento">Financ.</th>
+          <th class="sortable" data-sort="etapa">Etapa</th>
+          <th class="sortable" data-sort="subtitulo" title="Subtítulo presupuestario">Subt.</th>
+          <th class="sortable num" data-sort="nominal" id="th-nominal">Sin corrección</th>
+          <th class="sortable num" data-sort="monto" id="th-monto">Monto</th>
+        </tr></thead>
+        <tbody id="tbody"><tr><td colspan="10" class="muted">Cargando…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="d-flex justify-content-between align-items-center">
+      <div class="muted small" id="paginas"></div>
+      <div class="btn-group btn-group-sm">
+        <button class="btn btn-outline-secondary" id="prev">‹ Anterior</button>
+        <button class="btn btn-outline-secondary" id="next">Siguiente ›</button>
+      </div>
+    </div>
+  </section>
+
+  <footer class="muted mb-4">
+    <p class="mb-1"><strong>Fuentes:</strong> PROPIR 2012–2025, Gobierno Regional de Los Lagos (inversión FNDR y sectorial en la región).
+      UF e IPC: Banco Central de Chile, API de la Base de Datos Estadísticos.</p>
+    <p class="mb-1" id="nota-moneda"></p>
+    <p class="mb-0">Los totales suman filas de iniciativa × año tal como vienen en el PROPIR; un programa desagregado por comuna aparece en cada comuna.</p>
+  </footer>
+</main>
+
+<!-- Ficha de iniciativa -->
+<div class="modal fade" id="ficha" tabindex="-1" aria-labelledby="ficha-titulo" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title" id="ficha-titulo">Iniciativa</h5>
+          <div class="muted small" id="ficha-sub"></div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="chart-box mb-3" style="height:240px"><canvas id="c-ficha" role="img" aria-label="Historia de la iniciativa por año"></canvas></div>
+        <div class="table-responsive"><table class="table table-sm" id="ficha-tabla"></table></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
