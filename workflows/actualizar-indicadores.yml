@@ -1,0 +1,38 @@
+# Descarga la UF y el IPC del Banco Central, los guarda en Supabase y refresca
+# las vistas del dashboard. Corre solo los días 10 y 20 de cada mes (el Banco
+# Central publica la UF del período el día 9 y el INE el IPC el día 8).
+# También se puede lanzar a mano: Actions → "Actualizar UF e IPC" → Run workflow.
+#
+# Requiere dos secretos (Settings → Secrets and variables → Actions):
+#   BCCH_TOKEN       API Key Token de la BDE del Banco Central
+#   SUPABASE_DB_URL  cadena de conexión "Session pooler" de Supabase (con la contraseña)
+name: Actualizar UF e IPC
+
+on:
+  schedule:
+    - cron: "17 12 10,20 * *"   # 09:17 hora de Chile (UTC-3)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indicadores
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar psycopg
+        run: pip install "psycopg[binary]"
+      - name: Descargar UF/IPC y refrescar el dashboard
+        env:
+          BCCH_TOKEN: ${{ secrets.BCCH_TOKEN }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: python db/actualizar_indicadores.py
