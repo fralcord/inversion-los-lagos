@@ -91,6 +91,19 @@ def leer_respuesta(data, serie):
     return out
 
 
+def decodificar(crudo, charset=None):
+    """La BDE a veces responde en UTF-8 y a veces en Latin-1/Windows-1252
+    (p. ej. la descripción "Índice de Precios…" del IPC). Prueba en orden."""
+    for enc in ("utf-8-sig", charset, "cp1252", "latin-1"):
+        if not enc:
+            continue
+        try:
+            return crudo.decode(enc)
+        except (UnicodeDecodeError, LookupError):
+            pass
+    return crudo.decode("utf-8", errors="replace")
+
+
 def descargar(serie, desde, hasta, token):
     q = urllib.parse.urlencode({
         "token": token, "function": "GetSeries", "timeseries": serie,
@@ -100,7 +113,7 @@ def descargar(serie, desde, hasta, token):
     for intento in range(3):
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
-                data = json.loads(r.read().decode("utf-8-sig"))
+                data = json.loads(decodificar(r.read(), r.headers.get_content_charset()))
             return leer_respuesta(data, serie)
         except RuntimeError:
             raise
