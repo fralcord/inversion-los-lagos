@@ -1,13 +1,17 @@
 # Mantiene activo el proyecto de Supabase (plan gratuito): Supabase pausa los
-# proyectos que pasan 7 días sin actividad. Este flujo hace una consulta simple
-# a la base cada 3 días para que no se pause.
+# proyectos con poca actividad de base de datos durante 7 días. Una consulta
+# cada 3 días no alcanzó (pausa del 16-12-2026), así que este flujo corre todos
+# los días y, además de leer, hace una escritura mínima en una tabla de una
+# sola fila (public.keepalive), que no afecta los datos ni el dashboard.
+# La tabla se crea sola la primera vez, con RLS activado y sin políticas, para
+# que la clave pública del dashboard no pueda leerla ni escribirla.
 # Usa el mismo secreto que "Actualizar UF e IPC": SUPABASE_DB_URL.
 # También se puede lanzar a mano: Actions → "Supabase keep-alive" → Run workflow.
 name: Supabase keep-alive
 
 on:
   schedule:
-    - cron: "43 13 */3 * *"   # 10:43 hora de Chile (UTC-3), cada 3 días
+    - cron: "43 13 * * *"   # 10:43 hora de Chile (UTC-3), todos los días
   workflow_dispatch:
 
 permissions:
@@ -18,18 +22,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Instalar psycopg
         run: pip install "psycopg[binary]"
-      - name: Consultar la base
+      - name: Consultar y registrar actividad en la base
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           python - <<'EOF'
           import os, psycopg
           with psycopg.connect(os.environ["SUPABASE_DB_URL"]) as conn:
+              conn.execute("""
+                  create table if not exists public.keepalive (
+                      id smallint primary key default 1 check (id = 1),
+                      ultimo_ping timestamptz not null default now(),
+                      total_pings integer not null default 0
+                  )
+              """)
+              conn.execute("alter table public.keepalive enable row level security")
+              conn.execute("""
+                  insert into public.keepalive (id, ultimo_ping, total_pings)
+                  values (1, now(), 1)
+                  on conflict (id) do update
+                  set ultimo_ping = now(),
+                      total_pings = public.keepalive.total_pings + 1
+              """)
               n = conn.execute("select count(*) from ejercicio").fetchone()[0]
-              print(f"Supabase activo: {n} filas en ejercicio")
+              ping = conn.execute("select ultimo_ping, total_pings from public.keepalive").fetchone()
+              print(f"Supabase activo: {n} filas en ejercicio; ping n.º {ping[1]} a las {ping[0]}")
           EOF
